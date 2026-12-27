@@ -675,23 +675,26 @@ if st.session_state.active_tab == "Prediksi":
         if st.form_submit_button("Prediksi Keinginan Pindah Kerja", type="primary"):
             st.session_state.vals = new_vals
             st.session_state.just_predicted = True
+            st.session_state.predict_count = st.session_state.get("predict_count", 0) + 1
             st.rerun()
 
     if st.session_state.pop("just_predicted", False):
+        run_id = st.session_state.get("predict_count", 0)
         status_toast = "Berpotensi ingin pindah kerja" if pred == 1 else "Tidak ingin pindah kerja"
         st.toast(f"Prediksi diperbarui: {status_toast} ({p:.1%})", icon="🧭")
         components.html(
-            """
+            f"""
+            <!-- run {run_id} -->
             <script>
-              setTimeout(function() {
+              setTimeout(function() {{
                 const doc = window.parent.document;
                 const el = doc.getElementById("hasil-prediksi");
-                if (el) {
-                  el.scrollIntoView({ behavior: "smooth", block: "start" });
-                } else {
-                  window.parent.scrollTo({ top: 0, behavior: "smooth" });
-                }
-              }, 120);
+                if (el) {{
+                  el.scrollIntoView({{ behavior: "smooth", block: "start" }});
+                }} else {{
+                  window.parent.scrollTo({{ top: 0, behavior: "smooth" }});
+                }}
+              }}, 120);
             </script>
             """,
             height=0,
