@@ -3,6 +3,7 @@ import os
 import joblib
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 import preprocessing_utils as U
 
 st.set_page_config(
@@ -447,6 +448,7 @@ if st.session_state.active_tab == "Prediksi":
     )
 
     # --- ROW 1: HERO BENTO CARD ---
+    render_html('<div id="hasil-prediksi"></div>')
     with st.container():
         render_html(
             f"""
@@ -672,7 +674,28 @@ if st.session_state.active_tab == "Prediksi":
 
         if st.form_submit_button("Prediksi Keinginan Pindah Kerja", type="primary"):
             st.session_state.vals = new_vals
+            st.session_state.just_predicted = True
             st.rerun()
+
+    if st.session_state.pop("just_predicted", False):
+        status_toast = "Berpotensi ingin pindah kerja" if pred == 1 else "Tidak ingin pindah kerja"
+        st.toast(f"Prediksi diperbarui: {status_toast} ({p:.1%})", icon="🧭")
+        components.html(
+            """
+            <script>
+              setTimeout(function() {
+                const doc = window.parent.document;
+                const el = doc.getElementById("hasil-prediksi");
+                if (el) {
+                  el.scrollIntoView({ behavior: "smooth", block: "start" });
+                } else {
+                  window.parent.scrollTo({ top: 0, behavior: "smooth" });
+                }
+              }, 120);
+            </script>
+            """,
+            height=0,
+        )
 
 # ---------------------------------------------------------------------------
 # TAB 2: FAKTOR PENTING
