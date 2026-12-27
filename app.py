@@ -13,6 +13,12 @@ st.set_page_config(
 )
 
 
+def render_html(html: str):
+    """Render HTML without leading-space indentation so CommonMark never treats it as a code block."""
+    clean = "\n".join(line.lstrip() for line in html.splitlines() if line.strip())
+    st.markdown(clean, unsafe_allow_html=True)
+
+
 @st.cache_resource
 def load():
     model = joblib.load("model_terbaik.joblib")
@@ -384,15 +390,15 @@ def build_risk_gauge_svg(risk_score):
 nav_l, nav_c1, nav_c2, nav_c3, nav_r = st.columns([2.2, 1.1, 1.3, 1.3, 2.1])
 with nav_l:
     st.markdown(
-        """
-        <div style="display:flex;align-items:center;gap:10px;padding:6px 0;">
-          <div style="width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#6EE7A0,#10B981);display:flex;align-items:center;justify-content:center;font-weight:800;color:#062815;">🧭</div>
-          <div>
-            <div style="font-weight:800;font-size:1.05rem;letter-spacing:-0.02em;color:#FFFFFF;">CareerPulse</div>
-            <div style="font-size:0.72rem;color:#9CA3AF;">UAS Bengkod DS01</div>
-          </div>
-        </div>
-        """,
+        f"""
+<div style="display:flex;align-items:center;gap:10px;padding:6px 0;">
+<div style="width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#6EE7A0,#10B981);display:flex;align-items:center;justify-content:center;font-weight:800;color:#062815;">🧭</div>
+<div>
+<div style="font-weight:800;font-size:1.05rem;letter-spacing:-0.02em;color:#FFFFFF;">CareerPulse</div>
+<div style="font-size:0.72rem;color:#9CA3AF;">UAS Bengkod DS01</div>
+</div>
+</div>
+""",
         unsafe_allow_html=True,
     )
 
@@ -410,15 +416,14 @@ with nav_c3:
         st.rerun()
 
 with nav_r:
-    st.markdown(
+    render_html(
         f"""
         <div style="display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:6px 0;">
           <span style="background:#1F1F23;border:1px solid #2E2E35;color:#E4E4E7;padding:6px 12px;border-radius:999px;font-size:0.78rem;font-weight:600;">
             ● {meta['model']} · F1 {meta['metrics']['F1']:.3f}
           </span>
         </div>
-        """,
-        unsafe_allow_html=True,
+        """
     )
 
 st.markdown("<div style='height:6px'></div>", unsafe_allow_html=True)
@@ -443,10 +448,10 @@ if st.session_state.active_tab == "Prediksi":
 
     # --- ROW 1: HERO BENTO CARD ---
     with st.container():
-        st.markdown(
+        render_html(
             f"""
             <div class="bento-card" style="padding-bottom:14px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:18px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:4px;">
                 <div style="font-size:1.15rem;font-weight:700;color:#FFFFFF;">Performa & Risiko Retensi Peserta</div>
                 <div style="display:flex;align-items:center;gap:10px;">
                   <div>{ticks_html}</div>
@@ -458,8 +463,7 @@ if st.session_state.active_tab == "Prediksi":
                 </div>
               </div>
             </div>
-            """,
-            unsafe_allow_html=True,
+            """
         )
 
         hero_l, hero_r = st.columns([5, 7], gap="medium")
@@ -467,7 +471,7 @@ if st.session_state.active_tab == "Prediksi":
         with hero_l:
             badge_cls = "pill-badge-green" if pred == 0 else "pill-badge-red"
             badge_txt = "↗ Stabil" if pred == 0 else "↘ Risiko Pindah"
-            st.markdown(
+            render_html(
                 f"""
                 <div class="bento-card" style="height:100%;">
                   <div style="color:#9CA3AF;font-size:0.85rem;margin-bottom:4px;">Probabilitas Bertahan</div>
@@ -494,14 +498,13 @@ if st.session_state.active_tab == "Prediksi":
                     </div>
                   </div>
                 </div>
-                """,
-                unsafe_allow_html=True,
+                """
             )
 
         with hero_r:
             status_label = "Berpotensi Ingin Pindah" if pred == 1 else "Tidak Ingin Pindah"
             curve_svg = build_satisfaction_curve_svg(vals, p)
-            st.markdown(
+            render_html(
                 f"""
                 <div class="hero-orange">
                   <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -514,35 +517,41 @@ if st.session_state.active_tab == "Prediksi":
                   </div>
                   {curve_svg}
                 </div>
-                """,
-                unsafe_allow_html=True,
+                """
             )
 
-    # --- ROW 2: WATCHLIST STRIP (TOP 4 DRIVERS) ---
+    # --- ROW 2: WATCHLIST STRIP (TOP 4 DRIVERS WITH MINI SPARKLINE DIAGRAMS) ---
     top4 = imp.head(4).reset_index(drop=True)
     badge_colors = ["#FFFFFF", "#3B82F6", "#FACC15", "#6EE7A0"]
     badge_icons = ["★", "💼", "📈", "🔗"]
+    spark_paths = [
+        ("M2,18 Q10,6 18,14 T36,10 T48,16", "#F0441A"),
+        ("M2,16 Q12,18 22,10 T38,14 T48,6", "#6EE7A0"),
+        ("M2,14 Q14,8 24,16 T38,8 T48,12", "#FACC15"),
+        ("M2,18 Q12,14 22,12 T36,6 T48,8", "#6EE7A0"),
+    ]
     watch_items = []
     for idx, row in top4.iterrows():
         fname = row["fitur"]
         fval = vals.get(fname, "-")
-        if isinstance(fval, float):
-            fval_str = f"{fval:.1f}"
-        else:
-            fval_str = str(fval).title()
+        fval_str = f"{fval:.1f}" if isinstance(fval, float) else str(fval).title()
+        spath, scolor = spark_paths[idx % len(spark_paths)]
         watch_items.append(
             f"""
-            <div style="display:flex;align-items:center;gap:12px;">
+            <div style="display:flex;align-items:center;gap:10px;">
               <div style="width:36px;height:36px;border-radius:50%;background:{badge_colors[idx]};color:#0D0D0F;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:0.95rem;flex-shrink:0;">{badge_icons[idx]}</div>
               <div>
                 <div style="font-size:0.75rem;color:#9CA3AF;">{SHORT_LABEL.get(fname, fname)}</div>
                 <div style="font-size:0.95rem;font-weight:700;color:#FFFFFF;">{fval_str} <span style="font-size:0.75rem;color:#6EE7A0;font-weight:600;">+{row['penurunan_F1']:.3f} F1</span></div>
               </div>
+              <svg width="52" height="24" viewBox="0 0 50 24" style="margin-left:4px;flex-shrink:0;">
+                <path d="{spath}" fill="none" stroke="{scolor}" stroke-width="2" stroke-linecap="round"/>
+              </svg>
             </div>
             """
         )
 
-    st.markdown(
+    render_html(
         f"""
         <div class="bento-card" style="padding:14px 22px;">
           <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;">
@@ -550,8 +559,7 @@ if st.session_state.active_tab == "Prediksi":
             {''.join(watch_items)}
           </div>
         </div>
-        """,
-        unsafe_allow_html=True,
+        """
     )
 
     # --- ROW 3: BOTTOM 3-COLUMN BENTO ---
@@ -577,7 +585,7 @@ if st.session_state.active_tab == "Prediksi":
             </div>
             """
 
-        st.markdown(
+        render_html(
             f"""
             <div class="bento-card" style="height:100%;">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
@@ -588,8 +596,7 @@ if st.session_state.active_tab == "Prediksi":
                 {bars_html}
               </div>
             </div>
-            """,
-            unsafe_allow_html=True,
+            """
         )
 
     with b2:
@@ -599,7 +606,7 @@ if st.session_state.active_tab == "Prediksi":
             if risk_score < 50
             else "Risiko pindah tinggi — perlu evaluasi retensi."
         )
-        st.markdown(
+        render_html(
             f"""
             <div class="bento-card" style="height:100%;">
               <div style="font-size:0.95rem;font-weight:700;color:#FFFFFF;margin-bottom:4px;">Skor Risiko Pindah</div>
@@ -607,8 +614,7 @@ if st.session_state.active_tab == "Prediksi":
               {gauge_svg}
               <div style="font-size:0.78rem;color:#A1A1AA;text-align:center;margin-top:2px;">{risk_note}</div>
             </div>
-            """,
-            unsafe_allow_html=True,
+            """
         )
 
     with b3:
@@ -623,7 +629,7 @@ if st.session_state.active_tab == "Prediksi":
             insight_parts.append("Aktivitas lamaran LinkedIn <b>sering</b> menjadi sinyal kuat.")
         insight_text = " ".join(insight_parts)
 
-        st.markdown(
+        render_html(
             f"""
             <div class="bento-card" style="height:100%;display:flex;flex-direction:column;justify-content:space-between;">
               <div>
@@ -637,8 +643,7 @@ if st.session_state.active_tab == "Prediksi":
                 <span style="width:34px;height:34px;border-radius:50%;background:#1F1F23;border:1px solid #2E2E35;display:flex;align-items:center;justify-content:center;font-size:0.72rem;font-weight:700;color:#FACC15;">ML</span>
               </div>
             </div>
-            """,
-            unsafe_allow_html=True,
+            """
         )
 
     # --- ROW 4: INPUT FORM ---
@@ -673,14 +678,13 @@ if st.session_state.active_tab == "Prediksi":
 # TAB 2: FAKTOR PENTING
 # ---------------------------------------------------------------------------
 elif st.session_state.active_tab == "Faktor Penting":
-    st.markdown(
+    render_html(
         """
         <div class="bento-card">
           <div style="font-size:1.2rem;font-weight:700;color:#FFFFFF;margin-bottom:4px;">Faktor yang Paling Memengaruhi Prediksi</div>
           <div style="font-size:0.85rem;color:#9CA3AF;">Permutation importance: penurunan F1 pada data uji saat nilai fitur diacak. Semakin besar, semakin penting.</div>
         </div>
-        """,
-        unsafe_allow_html=True,
+        """
     )
     top = imp.head(12).copy()
     top["fitur_label"] = top["fitur"].map(lambda x: LABEL.get(x, x))
@@ -700,14 +704,13 @@ elif st.session_state.active_tab == "Faktor Penting":
 # TAB 3: TENTANG MODEL
 # ---------------------------------------------------------------------------
 elif st.session_state.active_tab == "Tentang Model":
-    st.markdown(
+    render_html(
         f"""
         <div class="bento-card">
           <div style="font-size:1.2rem;font-weight:700;color:#FFFFFF;margin-bottom:4px;">Performa Model Terpilih — {meta['model']}</div>
           <div style="font-size:0.85rem;color:#9CA3AF;">Evaluasi pada data uji bebas duplikat & bebas data leakage (tanpa kolom <code>sudah_ajukan_resign</code>).</div>
         </div>
-        """,
-        unsafe_allow_html=True,
+        """
     )
     mcols = st.columns(4)
     for col, k in zip(mcols, ["Accuracy", "Precision", "Recall", "F1"]):
